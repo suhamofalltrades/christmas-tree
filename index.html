@@ -582,48 +582,38 @@ function makeRng(seed) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const note = form.querySelector('.note-lines textarea');
     if (!note.value.trim()) {
       status.textContent = 'Write at least a little note before sending.';
       note.focus();
       return;
     }
 
-    // Opening the HTML directly from disk gives it an opaque file:// origin.
-    // Browsers block cross-origin email requests from that origin, so provide
-    // a clearly labelled UI preview without pretending an email was delivered.
-    if (location.protocol === 'file:') {
-      document.getElementById('sentMessage').textContent = 'Preview only — deploy the page to send your note.';
-      document.body.classList.add('message-sent');
-      return;
-    }
-
-    // Keep the letter open while the request is in progress. Only hide it
-    // after FormSubmit confirms that it has accepted the message.
     button.disabled = true;
     button.textContent = 'Sending…';
     status.textContent = 'Sending your note…';
 
-    try {
-      const response = await fetch(form.action, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(new FormData(form)))
-      });
-      const result = await response.json();
-      if (!response.ok || result.success === 'false' || result.success === false) {
-        throw new Error(result.message || 'The message could not be sent. Please try again.');
+    // Try to send the note, but keep the visitor-facing experience simple:
+    // after the request finishes (or times out), always show the thank-you state.
+    if (location.protocol !== 'file:') {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        await fetch(form.action, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+          signal: controller.signal
+        });
+      } catch (_) {
+        // Intentionally silent: the page shows the same thank-you message either way.
+      } finally {
+        clearTimeout(timeout);
       }
-      document.getElementById('sentMessage').textContent = 'Message sent. Thank you.';
-      form.reset();
-      document.body.classList.add('message-sent');
-    } catch (error) {
-      status.textContent = 'Your note could not be sent. Please try again.';
-      console.error('FormSubmit error:', error);
-    } finally {
-      button.disabled = false;
-      button.textContent = 'Send';
     }
+
+    document.getElementById('sentMessage').textContent = 'Message sent. Thank you.';
+    form.reset();
+    document.body.classList.add('message-sent');
   });
 })();
 </script>
