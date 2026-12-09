@@ -597,7 +597,7 @@ function makeRng(seed) {
     // after the request finishes or the 4-second limit is reached, always show the thank-you state.
     if (location.protocol !== 'file:') {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
+      const timeout = setTimeout(() => controller.abort(), 6000);
       try {
         await fetch(form.action, {
           method: 'POST',
