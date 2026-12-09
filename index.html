@@ -40,7 +40,7 @@
 <canvas id="c" width="1080" height="1920" aria-label="A rotating, illuminated Christmas tree"></canvas>
 <h1 class="page-title">Suham's Christmas Tree</h1>
 <section class="letter-wrap" aria-label="Write Suham a Christmas note">
-  <form class="letter" id="letterForm" action="https://formsubmit.co/ajax/3cf0f2b3b385e4542ea25980d865bec3" method="POST">
+  <form class="letter" id="letterForm" action="https://formsubmit.co/ajax/suham@disroot.org" method="POST">
     <h2>Dear Suham,</h2>
     <div class="note-lines">
       <textarea name="message" aria-label="Your Christmas note" rows="3" maxlength="400" placeholder="Write your note here…"></textarea>
@@ -598,13 +598,11 @@ function makeRng(seed) {
       return;
     }
 
-    // Give immediate visual feedback; delivery continues in the background.
-    // If FormSubmit rejects the request, restore the card and show an error.
+    // Keep the letter open while the request is in progress. Only hide it
+    // after FormSubmit confirms that it has accepted the message.
     button.disabled = true;
     button.textContent = 'Sending…';
-    status.textContent = '';
-    document.getElementById('sentMessage').textContent = 'Message sent. Thank you.';
-    document.body.classList.add('message-sent');
+    status.textContent = 'Sending your note…';
 
     try {
       const response = await fetch(form.action, {
@@ -616,9 +614,10 @@ function makeRng(seed) {
       if (!response.ok || result.success === 'false' || result.success === false) {
         throw new Error(result.message || 'The message could not be sent. Please try again.');
       }
+      document.getElementById('sentMessage').textContent = 'Message sent. Thank you.';
       form.reset();
+      document.body.classList.add('message-sent');
     } catch (error) {
-      document.body.classList.remove('message-sent');
       status.textContent = 'Your note could not be sent. Please try again.';
       console.error('FormSubmit error:', error);
     } finally {
