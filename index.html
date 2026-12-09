@@ -40,16 +40,13 @@
 <canvas id="c" width="1080" height="1920" aria-label="A rotating, illuminated Christmas tree"></canvas>
 <h1 class="page-title">Suham's Christmas Tree</h1>
 <section class="letter-wrap" aria-label="Write Suham a Christmas note">
-  <form class="letter" id="letterForm" action="https://formsubmit.co/ajax/suham@disroot.org" method="POST">
+  <form class="letter" id="letterForm" action="/api/send-message" method="POST">
     <h2>Dear Suham,</h2>
     <div class="note-lines">
       <textarea name="message" aria-label="Your Christmas note" rows="3" maxlength="400" placeholder="Write your note here…"></textarea>
     </div>
     <label class="signoff">By <input name="author" aria-label="Your name" maxlength="40" autocomplete="name"></label>
-    <input type="hidden" name="_subject" value="A Christmas note for Suham">
-    <input type="hidden" name="_captcha" value="false">
-    <input type="hidden" name="_template" value="table">
-    <div class="honeypot" aria-hidden="true"><label>Leave this field empty<input type="text" name="_honey" tabindex="-1" autocomplete="off"></label></div>
+    <div class="honeypot" aria-hidden="true"><label>Leave this field empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <button type="submit">Send</button>
     <p class="status" id="status" aria-live="polite"></p>
   </form>
@@ -593,23 +590,27 @@ function makeRng(seed) {
     button.textContent = 'Sending…';
     status.textContent = 'Sending your note…';
 
-    // Try to send the note, but keep the visitor-facing experience simple:
-    // after the request finishes or the 4-second limit is reached, always show the thank-you state.
-    if (location.protocol !== 'file:') {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-      try {
-        await fetch(form.action, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(Object.fromEntries(new FormData(form))),
-          signal: controller.signal
-        });
-      } catch (_) {
-        // Intentionally silent: the page shows the same thank-you message either way.
-      } finally {
-        clearTimeout(timeout);
-      }
+    // The visitor sees Sending for at most four seconds. Delivery continues
+    // in the background if the browser request is still pending.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const payload = {
+      name: form.elements.author.value.trim(),
+      message: note.value.trim(),
+      website: form.elements.website.value
+    };
+
+    try {
+      await fetch('/api/send-message', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+    } catch (_) {
+      // Keep the visitor-facing experience consistent, as requested.
+    } finally {
+      clearTimeout(timeout);
     }
 
     document.getElementById('sentMessage').textContent = 'Message sent. Thank you.';
